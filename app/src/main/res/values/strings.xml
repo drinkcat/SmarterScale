@@ -26,7 +26,7 @@
         be deleted there.
     </string>
     <string name="help">
-        Keep scale number within the red boxes.\n
-        Digits should be at least as tall as the inner rectangle, but not taller than the outer one.
+        Keep the scale reading inside the red box.\n
+        For 7-segment displays, fit digits between the inner and outer boxes.
     </string>
 </resources>
