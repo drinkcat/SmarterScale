@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:android="http://schemas.android.com/apk/res/android">
-    <group android:checkableBehavior="single">
+    <group
+        android:id="@+id/menu_group_unit"
+        android:checkableBehavior="single">
         <item
             android:id="@+id/menu_unit_kg"
             android:checked="true"
@@ -9,6 +11,20 @@
         <item
             android:id="@+id/menu_unit_lb"
             android:title="Unit: lb" />
+    </group>
+    <group
+        android:id="@+id/menu_group_mode"
+        android:checkableBehavior="single">
+        <item
+            android:id="@+id/menu_mode_auto"
+            android:checked="true"
+            android:title="Scale: Auto" />
+        <item
+            android:id="@+id/menu_mode_aria"
+            android:title="Scale: Fitbit Aria (dots)" />
+        <item
+            android:id="@+id/menu_mode_7seg"
+            android:title="Scale: 7-segment (Aria Air)" />
     </group>
     <item
         android:id="@+id/menu_auto"

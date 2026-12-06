@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity(), CvCameraViewListener2 {
 
     /* State to save as preferences */
     private var unit = WeightUnit.KG
+    private var displayMode = Digitizer.DisplayMode.AUTO
     private var autoSubmit = false
     private var showHelp = true
     private var debug = true
@@ -175,6 +176,24 @@ class MainActivity : ComponentActivity(), CvCameraViewListener2 {
             when (item.itemId) {
                 R.id.menu_unit_kg -> { unit = WeightUnit.KG; refreshUI(); true }
                 R.id.menu_unit_lb -> { unit = WeightUnit.LB; refreshUI(); true }
+                R.id.menu_mode_auto -> {
+                    displayMode = Digitizer.DisplayMode.AUTO
+                    mDigitizer.setDisplayMode(displayMode)
+                    refreshUI()
+                    true
+                }
+                R.id.menu_mode_aria -> {
+                    displayMode = Digitizer.DisplayMode.FITBIT_ARIA
+                    mDigitizer.setDisplayMode(displayMode)
+                    refreshUI()
+                    true
+                }
+                R.id.menu_mode_7seg -> {
+                    displayMode = Digitizer.DisplayMode.SEVEN_SEGMENT
+                    mDigitizer.setDisplayMode(displayMode)
+                    refreshUI()
+                    true
+                }
                 R.id.menu_debug -> { debug = !item.isChecked; refreshUI(); true }
                 R.id.menu_auto -> { autoSubmit = !item.isChecked; refreshUI(); true }
                 R.id.menu_showhelp -> { showHelp = !item.isChecked; refreshUI(); true }
@@ -198,6 +217,9 @@ class MainActivity : ComponentActivity(), CvCameraViewListener2 {
                 when (item.itemId) {
                     R.id.menu_unit_kg -> if (unit == WeightUnit.KG) item.setChecked(true)
                     R.id.menu_unit_lb -> if (unit == WeightUnit.LB) item.setChecked(true)
+                    R.id.menu_mode_auto -> if (displayMode == Digitizer.DisplayMode.AUTO) item.setChecked(true)
+                    R.id.menu_mode_aria -> if (displayMode == Digitizer.DisplayMode.FITBIT_ARIA) item.setChecked(true)
+                    R.id.menu_mode_7seg -> if (displayMode == Digitizer.DisplayMode.SEVEN_SEGMENT) item.setChecked(true)
                     R.id.menu_debug -> item.setChecked(debug)
                     R.id.menu_auto -> item.setChecked(autoSubmit)
                     R.id.menu_showhelp -> item.setChecked(showHelp)
@@ -226,6 +248,8 @@ class MainActivity : ComponentActivity(), CvCameraViewListener2 {
     private fun readPreferences() {
         val pref = getPreferences(MODE_PRIVATE)
         unit = WeightUnit.fromString(pref.getString("unit", "kg")!!)
+        displayMode = Digitizer.DisplayMode.fromString(pref.getString("displayMode", "auto"))
+        mDigitizer.setDisplayMode(displayMode)
         autoSubmit = pref.getBoolean("autoSubmit", false)
         showHelp = pref.getBoolean("showHelp", true)
         debug = pref.getBoolean("debug", false)
@@ -236,6 +260,8 @@ class MainActivity : ComponentActivity(), CvCameraViewListener2 {
     private fun writePreferences() {
         val pref = getPreferences(MODE_PRIVATE)
         with (pref.edit()) {
+            putString("unit", unit.toString())
+            putString("displayMode", displayMode.toPrefString())
             putBoolean("autoSubmit", autoSubmit)
             putBoolean("showHelp", showHelp)
             putBoolean("debug", debug)
@@ -350,20 +376,24 @@ class MainActivity : ComponentActivity(), CvCameraViewListener2 {
         //Runtime.getRuntime().gc();
 
         val inputColor = inputFrame.rgba()
+        val inputGray = inputFrame.gray()
+        try {
+            inputColor.copyTo(outputFull)
 
-        inputColor.copyTo(outputFull)
+            if (debug) {
+                while (mInputDebugSave.size() > INPUT_DEBUG_SAVE_COUNT-1)
+                    mInputDebugSave.popFirst().release()
+                val copy = Mat()
+                inputColor.copyTo(copy)
+                mInputDebugSave.addLast(copy)
+            }
 
-        if (debug) {
-            while (mInputDebugSave.size() > INPUT_DEBUG_SAVE_COUNT-1)
-                mInputDebugSave.popFirst().release()
-            val copy = Mat()
-            inputColor.copyTo(copy)
-            mInputDebugSave.addLast(copy)
+            mDigitizer.parseFrame(inputColor, inputGray, outputFull, debug)
+        } finally {
+            inputColor.release()
+            inputGray.release()
+            inputFrame.release()
         }
-        inputColor.release()
-
-        mDigitizer.parseFrame(inputFrame.gray(), outputFull, debug)
-        inputFrame.release()
 
         /* Have we found a good readout yet? */
         val p = mDigitizer.getParsedText()
@@ -375,8 +405,14 @@ class MainActivity : ComponentActivity(), CvCameraViewListener2 {
                 )
 
             // TODO: Make this configurable
-            // Parsed text post-processing, add comma
-            val newp = p.substring(0, p.length - 1) + "." + p.substring(p.length - 1)
+            // Parsed text post-processing: Aria readings already include '.'
+            val newp = if (p.contains(".")) {
+                p
+            } else if (p.length >= 2) {
+                p.substring(0, p.length - 1) + "." + p.substring(p.length - 1)
+            } else {
+                p
+            }
 
             try {
                 readWeight = newp.toDouble()

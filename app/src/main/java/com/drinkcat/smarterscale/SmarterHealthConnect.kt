@@ -8,6 +8,7 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.units.Mass
 import androidx.lifecycle.coroutineScope
 import kotlinx.coroutines.launch
@@ -85,30 +86,34 @@ class SmarterHealthConnect(private val context: ComponentActivity) {
 
     /* Saved weight for callback */
     private var mWeightInput: Mass? = null
+    private var mWeightLabel: String? = null
     /**
      * Writes [WeightRecord] to Health Connect.
      */
     private suspend fun writeWeightInputCallback() {
-        if (mWeightInput == null)
-            return;
+        val weightInput = mWeightInput ?: return
+        val label = mWeightLabel ?: "weight"
 
         val time = ZonedDateTime.now().withNano(0)
         val weightRecord = WeightRecord(
-            weight = mWeightInput!!,
+            weight = weightInput,
             time = time.toInstant(),
-            zoneOffset = time.offset
+            zoneOffset = time.offset,
+            metadata = Metadata(recordingMethod = Metadata.RECORDING_METHOD_MANUAL_ENTRY)
         )
         val records = listOf(weightRecord)
         try {
             healthConnectClient.insertRecords(records)
-            Log.d(TAG, "Successfully recorded weight!")
-            Toast.makeText(context, "Successfully recorded weight!", Toast.LENGTH_LONG).show()
+            val msg = "Recorded $label to Health Connect!"
+            Log.d(TAG, msg)
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Log.d(TAG, "Error inserting record: $e")
             Toast.makeText(context, "Error inserting record: $e", Toast.LENGTH_LONG).show()
         }
 
-        mWeightInput = null;
+        mWeightInput = null
+        mWeightLabel = null
     }
 
     /**
@@ -122,6 +127,7 @@ class SmarterHealthConnect(private val context: ComponentActivity) {
             WeightUnit.KG -> Mass.kilograms(weightInput)
             WeightUnit.LB -> Mass.pounds(weightInput)
         }
+        mWeightLabel = "$weightInput $unit"
         if (checkOrRequestPermissions()) {
             writeWeightInputCallback()
         } /* else: ActivityResult will launch the callback. */
